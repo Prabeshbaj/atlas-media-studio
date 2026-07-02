@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html{color-scheme:dark}
+  body{margin:0}
+  :root{--accent:#d1774e;--accent-dim:rgba(209,119,78,0.12);--accent-soft:rgba(209,119,78,0.34);--accent-line:rgba(209,119,78,0.5)}
+  input,button,select,textarea{font-family:inherit;color:inherit}
+  ::selection{background:var(--accent);color:#0b0b0d}
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-thumb{background:#26262c;border:3px solid #0b0b0d;border-radius:0}
+  ::-webkit-scrollbar-track{background:transparent}
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:14px}
+  input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:0;background:transparent}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:1px;background:var(--accent);cursor:pointer;border:2px solid #0b0b0d;box-shadow:0 0 0 1px #33333b}
+  textarea::placeholder,input::placeholder{color:#565349}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.28}}
+  @keyframes scan{0%{transform:translateY(-100%)}100%{transform:translateY(1300%)}}
+</style>
+</helmet>
+<div style="display:flex;height:100vh;width:100%;background:#0b0b0d;color:#e8e6e1;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:14px;overflow:hidden;letter-spacing:-0.01em">
+
+  <!-- SIDEBAR -->
+  <aside style="width:220px;flex:0 0 220px;background:#0d0d10;border-right:1px solid #1a1a1f;display:flex;flex-direction:column;padding:0">
+    <div style="display:flex;align-items:center;gap:10px;padding:16px 15px;border-bottom:1px solid #1a1a1f">
+      <div style="width:26px;height:26px;border:1px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:11px;font-family:'IBM Plex Mono',monospace">AC</div>
+      <div style="line-height:1.1"><div style="font-weight:600;font-size:14px">Atlas Cloud</div><div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#565349;letter-spacing:0.04em">media console</div></div>
+    </div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#565349;letter-spacing:0.12em;padding:16px 15px 8px">NAVIGATION</div>
+    <nav style="display:flex;flex-direction:column">
+      <sc-for list="{{ navItems }}" as="item" hint-placeholder-count="4">
+        <button onClick="{{ item.onClick }}" style="{{ item.style }}">
+          <span style="{{ item.barStyle }}"></span>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12.5px">{{ item.label }}</span>
+          <sc-if value="{{ item.hasCount }}" hint-placeholder-val="{{ false }}"><span style="{{ item.countStyle }}">{{ item.count }}</span></sc-if>
+        </button>
+      </sc-for>
+    </nav>
+    <div style="margin-top:auto;padding:13px 15px;border-top:1px solid #1a1a1f">
+      <div style="display:flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:11px"><span style="{{ keyDotStyle }}"></span><span style="{{ keyLabelStyle }}">{{ keyStatusLabel }}</span></div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349;margin-top:6px;word-break:break-all">{{ keyStatusSub }}</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;background-color:#0b0b0d;background-image:radial-gradient(rgba(255,255,255,0.02) 1px,transparent 1px);background-size:22px 22px">
+
+    <!-- STATUS STRIP -->
+    <div style="height:30px;flex:0 0 30px;border-bottom:1px solid #1a1a1f;display:flex;align-items:center;padding:0 16px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;background:#0c0c0f">
+      <span style="color:var(--accent)">atlas-cloud</span>
+      <span style="color:#3f3c36;margin:0 7px">/</span>
+      <span style="color:#8b8880">{{ crumb }}</span>
+      <span style="margin-left:auto;color:#565349">{{ hostLabel }}</span>
+      <span style="color:#2c2c33;margin:0 9px">│</span>
+      <span style="{{ keyDotStyle }}"></span>
+      <span style="color:#8b8880;margin-left:6px">{{ connWord }}</span>
+    </div>
+
+    <!-- ====== MODELS ====== -->
+    <sc-if value="{{ isModels }}" hint-placeholder-val="{{ true }}">
+    <div style="flex:1;overflow-y:auto">
+      <div style="padding:24px 30px 20px;border-bottom:1px solid #1a1a1f">
+        <div style="font-size:21px;font-weight:600;letter-spacing:-0.02em">Model catalog</div>
+        <div style="color:#8b8880;font-size:13px;margin-top:5px">Three featured endpoints, plus 300+ image &amp; video models unified behind one Atlas Cloud key.</div>
+      </div>
+      <div style="padding:22px 30px;max-width:1180px">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349;letter-spacing:0.1em;margin-bottom:13px">FEATURED</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid #1c1c21;margin-bottom:32px">
+          <sc-for list="{{ featured }}" as="m" hint-placeholder-count="3">
+            <button onClick="{{ m.onSelect }}" style="position:relative;display:flex;flex-direction:column;background:#0e0e11;border-right:1px solid #1c1c21;padding:18px;cursor:pointer;text-align:left;min-height:200px" style-hover="background:#111115">
+              <sc-if value="{{ m.selected }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)"></span></sc-if>
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+                <div style="width:40px;height:40px;flex:0 0 40px;border:1px solid #2a2a31;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:13px;color:#cfcbc2">{{ m.mono }}</div>
+                <div style="min-width:0;flex:1">
+                  <div style="font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.name }}</div>
+                  <div style="display:flex;align-items:center;gap:6px;margin-top:3px"><span style="{{ m.dotStyle }}"></span><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#8b8880">{{ m.modalityLabel }}</span><span style="color:#3f3c36;font-family:'IBM Plex Mono',monospace;font-size:10px">·</span><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ m.id }}</span></div>
+                </div>
+              </div>
+              <div style="color:#a3a099;font-size:12.5px;line-height:1.55;flex:1">{{ m.desc }}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#6f6b62;margin-top:14px;display:flex;flex-wrap:wrap;gap:4px 0">
+                <sc-for list="{{ m.tagParts }}" as="t" hint-placeholder-count="3"><span>{{ t }}</span></sc-for>
+              </div>
+            </button>
+          </sc-for>
+        </div>
+
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349;letter-spacing:0.1em;margin-bottom:11px;display:flex;align-items:center;gap:8px"><span style="width:6px;height:6px;background:#6f8fb0"></span>VIDEO · {{ videoCount }}</div>
+        <div style="border:1px solid #1c1c21;margin-bottom:26px">
+          <sc-for list="{{ videoModels }}" as="m" hint-placeholder-count="2">
+            <button onClick="{{ m.onSelect }}" style="position:relative;display:flex;align-items:center;gap:13px;width:100%;background:transparent;border:0;border-bottom:1px solid #171a1c;padding:12px 14px;cursor:pointer;text-align:left" style-hover="background:#101013">
+              <sc-if value="{{ m.selected }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)"></span></sc-if>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#4c4941;width:20px;flex:0 0 20px">{{ m.idx }}</span>
+              <span style="width:26px;height:26px;flex:0 0 26px;border:1px solid #26262c;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#b6b2a9">{{ m.mono }}</span>
+              <span style="flex:1;min-width:0;display:flex;align-items:center;gap:8px"><span style="font-weight:600;font-size:13.5px">{{ m.name }}</span><sc-if value="{{ m.featured }}" hint-placeholder-val="{{ false }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--accent);border:1px solid var(--accent-soft);padding:1px 4px">★</span></sc-if></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7d7a71;width:230px;flex:0 0 230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ m.id }}</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#565349;width:120px;flex:0 0 120px">{{ m.provider }}</span>
+              <span style="{{ m.selMark }}">{{ m.selArrow }}</span>
+            </button>
+          </sc-for>
+        </div>
+
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349;letter-spacing:0.1em;margin-bottom:11px;display:flex;align-items:center;gap:8px"><span style="width:6px;height:6px;background:var(--accent)"></span>IMAGE · {{ imageCount }}</div>
+        <div style="border:1px solid #1c1c21">
+          <sc-for list="{{ imageModels }}" as="m" hint-placeholder-count="5">
+            <button onClick="{{ m.onSelect }}" style="position:relative;display:flex;align-items:center;gap:13px;width:100%;background:transparent;border:0;border-bottom:1px solid #171a1c;padding:12px 14px;cursor:pointer;text-align:left" style-hover="background:#101013">
+              <sc-if value="{{ m.selected }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)"></span></sc-if>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#4c4941;width:20px;flex:0 0 20px">{{ m.idx }}</span>
+              <span style="width:26px;height:26px;flex:0 0 26px;border:1px solid #26262c;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#b6b2a9">{{ m.mono }}</span>
+              <span style="flex:1;min-width:0;display:flex;align-items:center;gap:8px"><span style="font-weight:600;font-size:13.5px">{{ m.name }}</span><sc-if value="{{ m.featured }}" hint-placeholder-val="{{ false }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--accent);border:1px solid var(--accent-soft);padding:1px 4px">★</span></sc-if></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7d7a71;width:230px;flex:0 0 230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ m.id }}</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#565349;width:120px;flex:0 0 120px">{{ m.provider }}</span>
+              <span style="{{ m.selMark }}">{{ m.selArrow }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ====== CONSOLE ====== -->
+    <sc-if value="{{ isConsole }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;overflow-y:auto">
+      <div style="padding:16px 26px;border-bottom:1px solid #1a1a1f;display:flex;align-items:center;gap:13px;position:sticky;top:0;background:rgba(11,11,13,0.9);backdrop-filter:blur(8px);z-index:5">
+        <div style="width:34px;height:34px;flex:0 0 34px;border:1px solid #2a2a31;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#cfcbc2">{{ curMono }}</div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;font-size:15px">{{ curName }}</span><span style="{{ curDotStyle }}"></span><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#8b8880">{{ curModalityLabel }}</span></div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#565349;margin-top:2px">{{ curEndpoint }}</div>
+        </div>
+        <button onClick="{{ goModels }}" style="background:transparent;border:1px solid #2a2a31;color:#b6b2a9;font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:8px 13px;cursor:pointer" style-hover="border-color:#3a3a42">change</button>
+      </div>
+
+      <div style="display:flex;gap:0;align-items:stretch;max-width:1180px">
+        <!-- FORM -->
+        <div style="flex:1;min-width:0;border-right:1px solid #1a1a1f">
+          <sc-for list="{{ fields }}" as="f" hint-placeholder-count="6">
+            <div style="padding:18px 26px;border-bottom:1px solid #17171b">
+              <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px">
+                <div style="display:flex;align-items:baseline;gap:9px"><span style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:#e8e6e1">{{ f.label }}</span><sc-if value="{{ f.hasHint }}" hint-placeholder-val="{{ false }}"><span style="color:#565349;font-size:11px">{{ f.hint }}</span></sc-if></div>
+                <sc-if value="{{ f.isSlider }}" hint-placeholder-val="{{ false }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--accent)">{{ f.display }}</span></sc-if>
+              </div>
+
+              <sc-if value="{{ f.isText }}" hint-placeholder-val="{{ false }}">
+                <textarea placeholder="{{ f.placeholder }}" value="{{ f.value }}" onInput="{{ f.onInput }}" rows="4" style="width:100%;background:#0a0a0c;border:1px solid #2a2a31;color:#e8e6e1;padding:12px 13px;font-size:13.5px;line-height:1.55;resize:vertical;outline:none;font-family:'IBM Plex Sans',sans-serif"></textarea>
+              </sc-if>
+
+              <sc-if value="{{ f.isSlider }}" hint-placeholder-val="{{ false }}">
+                <div style="position:relative;height:14px;display:flex;align-items:center">
+                  <div style="position:absolute;left:0;right:0;height:2px;background:#26262c"></div>
+                  <div style="{{ f.fillStyle }}"></div>
+                  <input type="range" min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}" value="{{ f.value }}" onInput="{{ f.onInput }}" style="position:relative;width:100%;margin:0" />
+                </div>
+                <div style="display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#4c4941;margin-top:7px"><span>{{ f.minLabel }}</span><span>{{ f.maxLabel }}</span></div>
+              </sc-if>
+
+              <sc-if value="{{ f.isEnum }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <sc-for list="{{ f.segs }}" as="s" hint-placeholder-count="3"><button onClick="{{ s.onClick }}" style="{{ s.style }}">{{ s.label }}</button></sc-for>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ f.isToggle }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ f.onToggle }}" style="display:flex;align-items:center;gap:10px;background:transparent;border:none;cursor:pointer;padding:0">
+                  <span style="{{ f.boxStyle }}"><sc-if value="{{ f.on }}" hint-placeholder-val="{{ false }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#0b0b0d;line-height:1">✓</span></sc-if></span>
+                  <span style="{{ f.valStyle }}">{{ f.valLabel }}</span>
+                </button>
+              </sc-if>
+
+              <sc-if value="{{ f.isImage }}" hint-placeholder-val="{{ false }}">
+                <sc-if value="{{ f.hasImage }}" hint-placeholder-val="{{ false }}">
+                  <div style="display:flex;align-items:center;gap:13px;background:#0a0a0c;border:1px solid #2a2a31;padding:11px">
+                    <div style="{{ f.thumbStyle }}"></div>
+                    <div style="flex:1;min-width:0"><div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent)">reference attached</div><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#565349;margin-top:3px">encoded → data:image/*;base64</div></div>
+                    <button onClick="{{ f.onClear }}" style="background:transparent;border:1px solid #2a2a31;color:#8b8880;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:6px 10px;cursor:pointer">remove</button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ f.noImage }}" hint-placeholder-val="{{ true }}">
+                  <div onClick="{{ f.onPick }}" onDrop="{{ f.onDrop }}" onDragOver="{{ f.onDragOver }}" onDragEnter="{{ f.onDragOver }}" style="border:1px dashed #2f2f37;padding:22px;text-align:center;cursor:pointer;background:#0a0a0c" style-hover="border-color:var(--accent-line)">
+                    <div style="font-family:'IBM Plex Mono',monospace;font-size:19px;color:#3a3a42;margin-bottom:7px">⤓</div>
+                    <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#8b8880">drop image, or <span style="color:var(--accent)">browse</span></div>
+                    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#4c4941;margin-top:5px">png · jpg · webp · ≤ 50mb</div>
+                  </div>
+                </sc-if>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+
+        <!-- RIGHT RAIL -->
+        <div style="width:340px;flex:0 0 340px;padding:18px 22px;display:flex;flex-direction:column;gap:14px">
+          <div style="border:1px solid #1c1c21;background:#0a0a0c">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #1c1c21;background:#0e0e11">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#8b8880">request.json</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--accent)">{{ reqEndpoint }}</span>
+            </div>
+            <pre style="margin:0;padding:13px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;line-height:1.7;color:#a3a099;overflow-x:auto;max-height:330px;white-space:pre-wrap;word-break:break-word">{{ requestJson }}</pre>
+          </div>
+          <button onClick="{{ generate }}" style="display:flex;align-items:center;justify-content:center;gap:9px;width:100%;background:var(--accent);border:none;color:#0b0b0d;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;padding:13px;cursor:pointer;letter-spacing:0.02em">▸ generate</button>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349;line-height:1.6">submit → prediction id<br>poll GET /model/{id} · ~2s → succeeded</div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ====== JOBS ====== -->
+    <sc-if value="{{ isJobs }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;overflow-y:auto">
+      <div style="padding:16px 26px;border-bottom:1px solid #1a1a1f;display:flex;align-items:center;gap:12px;position:sticky;top:0;background:rgba(11,11,13,0.9);backdrop-filter:blur(8px);z-index:5">
+        <div style="flex:1"><div style="font-size:17px;font-weight:600">Predictions</div><div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#8b8880;margin-top:2px">{{ jobsSummary }}</div></div>
+        <button onClick="{{ goConsole }}" style="background:var(--accent);border:none;color:#0b0b0d;font-family:'IBM Plex Mono',monospace;font-size:11.5px;font-weight:600;padding:9px 13px;cursor:pointer">+ new</button>
+        <sc-if value="{{ hasJobs }}" hint-placeholder-val="{{ false }}"><button onClick="{{ clearDone }}" style="background:transparent;border:1px solid #2a2a31;color:#8b8880;font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:9px 12px;cursor:pointer">clear done</button></sc-if>
+      </div>
+
+      <sc-if value="{{ noJobs }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:90px 20px;text-align:center">
+          <div style="width:50px;height:50px;border:1px solid #26262c;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:20px;color:#3a3a42;margin-bottom:16px">◻</div>
+          <div style="font-size:15px;font-weight:600">No predictions yet</div>
+          <div style="color:#8b8880;font-size:12.5px;margin-top:6px;max-width:330px">Configure a model in the console and submit. Runs stream here as <span style="font-family:'IBM Plex Mono',monospace;color:#8b8880">queued → processing → succeeded</span>.</div>
+          <button onClick="{{ goConsole }}" style="margin-top:18px;background:transparent;border:1px solid #2a2a31;color:#e8e6e1;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:10px 15px;cursor:pointer">open console</button>
+        </div>
+      </sc-if>
+
+      <div style="padding:18px 26px;display:flex;flex-direction:column;gap:0;max-width:1080px">
+        <sc-for list="{{ jobs }}" as="j" hint-placeholder-count="0">
+          <div style="border:1px solid #1c1c21;border-bottom:0;display:flex" style-hover="background:#0d0d10">
+            <!-- render slate -->
+            <div style="{{ j.slateStyle }}">
+              <span style="position:absolute;top:7px;left:7px;width:8px;height:8px;border-left:1px solid #3d3d45;border-top:1px solid #3d3d45"></span>
+              <span style="position:absolute;top:7px;right:7px;width:8px;height:8px;border-right:1px solid #3d3d45;border-top:1px solid #3d3d45"></span>
+              <span style="position:absolute;bottom:7px;left:7px;width:8px;height:8px;border-left:1px solid #3d3d45;border-bottom:1px solid #3d3d45"></span>
+              <span style="position:absolute;bottom:7px;right:7px;width:8px;height:8px;border-right:1px solid #3d3d45;border-bottom:1px solid #3d3d45"></span>
+              <sc-if value="{{ j.isCompleted }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+                  <sc-if value="{{ j.isVideo }}" hint-placeholder-val="{{ false }}"><div style="width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:15px solid rgba(232,230,225,0.85);margin-left:4px;margin-bottom:2px"></div></sc-if>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#b6b2a9">{{ j.outLabel }}</div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#565349">{{ j.filename }}</div>
+                  <sc-if value="{{ j.isVideo }}" hint-placeholder-val="{{ false }}"><div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:#565349;margin-top:2px">0:00 / {{ j.timecode }}</div></sc-if>
+                </div>
+              </sc-if>
+              <sc-if value="{{ j.isPending }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;flex-direction:column;align-items:center;gap:9px;position:relative;z-index:1">
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#7d7a71">{{ j.stageWord }}</div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1px;{{ j.barColor }}">{{ j.bar }}</div>
+                </div>
+                <sc-if value="{{ j.isRunning }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:0;right:0;height:22px;background:linear-gradient(rgba(209,119,78,0.14),transparent);animation:scan 2.4s linear infinite"></div></sc-if>
+              </sc-if>
+            </div>
+            <!-- meta -->
+            <div style="flex:1;min-width:0;padding:14px 16px;display:flex;flex-direction:column">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span style="{{ j.statusStyle }}">{{ j.statusLabel }}</span>
+                <span style="font-weight:600;font-size:13.5px">{{ j.modelName }}</span>
+                <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349">{{ j.time }}</span>
+              </div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#565349;margin-top:8px">id {{ j.jobId }}  ·  model {{ j.modelId }}</div>
+              <div style="color:#a3a099;font-size:12.5px;line-height:1.5;margin-top:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ j.prompt }}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#6f6b62;margin-top:auto;padding-top:12px;display:flex;flex-wrap:wrap;gap:0 12px">
+                <sc-for list="{{ j.args }}" as="a" hint-placeholder-count="3"><span>{{ a }}</span></sc-for>
+              </div>
+              <sc-if value="{{ j.isPending }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;align-items:center;gap:10px;margin-top:12px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1px;{{ j.barColor }}">{{ j.bar }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;{{ j.barColor }}">{{ j.progressLabel }}</span><button onClick="{{ j.onCancel }}" style="margin-left:auto;background:transparent;border:none;color:#565349;font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer">cancel</button></div>
+              </sc-if>
+              <sc-if value="{{ j.isCompleted }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;gap:7px;margin-top:12px">
+                  <button style="background:transparent;border:1px solid #2a2a31;color:#c5c1b8;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:6px 11px;cursor:pointer" style-hover="border-color:#3a3a42">download</button>
+                  <button onClick="{{ j.onRerun }}" style="background:transparent;border:1px solid #2a2a31;color:#c5c1b8;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:6px 11px;cursor:pointer;white-space:nowrap" style-hover="border-color:#3a3a42">re-run</button>
+                  <button onClick="{{ j.onRemove }}" style="margin-left:auto;background:transparent;border:none;color:#565349;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:6px;cursor:pointer">dismiss</button>
+                </div>
+              </sc-if>
+            </div>
+          </div>
+        </sc-for>
+        <sc-if value="{{ hasJobs }}" hint-placeholder-val="{{ false }}"><div style="border:1px solid #1c1c21;height:0"></div></sc-if>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ====== SETTINGS ====== -->
+    <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:1;overflow-y:auto">
+      <div style="padding:24px 30px 20px;border-bottom:1px solid #1a1a1f">
+        <div style="font-size:20px;font-weight:600">Settings</div>
+        <div style="color:#8b8880;font-size:13px;margin-top:4px">Credentials are stored locally in this browser and sent only to your configured endpoint.</div>
+      </div>
+      <div style="padding:24px 30px;max-width:640px;display:flex;flex-direction:column;gap:22px">
+        <div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;margin-bottom:5px">api_key</div>
+          <div style="color:#8b8880;font-size:12px;margin-bottom:11px">Sent as <span style="font-family:'IBM Plex Mono',monospace;color:#b6b2a9">Authorization: Bearer</span>, exported as <span style="font-family:'IBM Plex Mono',monospace;color:#b6b2a9">ATLASCLOUD_API_KEY</span>. Generate one at console.atlascloud.ai.</div>
+          <div style="display:flex;gap:8px">
+            <input type="{{ keyInputType }}" placeholder="sk-..." value="{{ apiKeyDraft }}" onInput="{{ onKeyInput }}" style="flex:1;background:#0a0a0c;border:1px solid #2a2a31;color:#e8e6e1;padding:11px 13px;font-size:13px;font-family:'IBM Plex Mono',monospace;outline:none" />
+            <button onClick="{{ toggleShowKey }}" style="background:transparent;border:1px solid #2a2a31;color:#8b8880;font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:0 14px;cursor:pointer">{{ showKeyLabel }}</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;margin-bottom:5px">base_url</div>
+          <div style="color:#8b8880;font-size:12px;margin-bottom:11px">OpenAI-compatible gateway. Media models submit here, then poll <span style="font-family:'IBM Plex Mono',monospace;color:#b6b2a9">GET /model/{id}</span> until <span style="color:var(--accent)">succeeded</span>.</div>
+          <input value="{{ baseUrlDraft }}" onInput="{{ onBaseInput }}" style="width:100%;background:#0a0a0c;border:1px solid #2a2a31;color:#e8e6e1;padding:11px 13px;font-size:13px;font-family:'IBM Plex Mono',monospace;outline:none" />
+        </div>
+        <div style="border:1px solid #1c1c21;background:#0a0a0c">
+          <div style="padding:8px 12px;border-bottom:1px solid #1c1c21;background:#0e0e11;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#8b8880">.env</div>
+          <pre style="margin:0;padding:12px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;line-height:1.7;color:#a3a099;white-space:pre-wrap;word-break:break-all">{{ envPreview }}</pre>
+        </div>
+        <div style="display:flex;align-items:center;gap:11px">
+          <span style="{{ keyDotStyle }}"></span>
+          <div style="flex:1"><div style="font-family:'IBM Plex Mono',monospace;font-size:12px;{{ keyLabelStyle }}">{{ keyStatusLabel }}</div><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#565349;margin-top:2px">{{ connSub }}</div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;border-top:1px solid #1a1a1f;padding-top:18px">
+          <button onClick="{{ saveSettings }}" style="background:var(--accent);border:none;color:#0b0b0d;font-family:'IBM Plex Mono',monospace;font-size:12.5px;font-weight:600;padding:10px 17px;cursor:pointer">save</button>
+          <sc-if value="{{ hasKeyStored }}" hint-placeholder-val="{{ false }}"><button onClick="{{ clearKey }}" style="background:transparent;border:1px solid #2a2a31;color:#8b8880;font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding:10px 15px;cursor:pointer">remove key</button></sc-if>
+          <sc-if value="{{ savedFlash }}" hint-placeholder-val="{{ false }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent)">✓ saved</span></sc-if>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1200,&quot;height&quot;:800},&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#d1774e&quot;,&quot;options&quot;:[&quot;#d1774e&quot;,&quot;#c9a15a&quot;,&quot;#6f8fb0&quot;,&quot;#7f9e6b&quot;],&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Theme&quot;},&quot;startScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;models&quot;,&quot;options&quot;:[&quot;models&quot;,&quot;console&quot;,&quot;jobs&quot;,&quot;settings&quot;],&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Behavior&quot;},&quot;simulate&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Behavior&quot;}}">
+class Component extends DCLogic {
+  state = {
+    screen: undefined,
+    selected: 'bytedance/seedance-2.0',
+    paramValues: {},
+    jobs: [],
+    apiKey: '',
+    baseUrl: 'https://api.atlascloud.ai/api/v1',
+    apiKeyDraft: '',
+    baseUrlDraft: '',
+    showKey: false,
+    savedFlash: false,
+    counter: 0,
+  };
+
+  MODELS = [
+    { id:'bytedance/seedance-2.0', name:'Seedance 2.0', provider:'ByteDance', modality:'video', featured:true, desc:'Multimodal video from text, image, video & audio. 4–15s clips with native audio and strong character consistency.', tags:['text→video','image→video','1080p','native audio'] },
+    { id:'openai/gpt-image-2', name:'GPT Image 2', provider:'OpenAI', modality:'image', featured:true, desc:'High-fidelity generation with reliable in-image text and precise prompt adherence. Up to 2K.', tags:['text→image','editing','2K'] },
+    { id:'google/nano-banana-pro', name:'Nano Banana Pro', provider:'Google', modality:'image', featured:true, desc:'Fast, low-cost image generation and editing. Great default for rapid iteration and img2img.', tags:['text→image','editing','fast'] },
+    { id:'kwaivgi/kling-v3.0', name:'Kling 3.0', provider:'Kwaivgi', modality:'video', featured:false, desc:'Cinematic image-to-video with fluid motion and long-duration support.' },
+    { id:'google/veo-3.1', name:'Veo 3.1', provider:'Google', modality:'video', featured:false, desc:'Text/image-to-video with synchronized audio and chained scene extensions.' },
+    { id:'black-forest-labs/flux-1.1-pro', name:'FLUX 1.1 Pro', provider:'Black Forest Labs', modality:'image', featured:false, desc:'Photoreal detail with excellent composition and prompt control.' },
+    { id:'ideogram-ai/ideogram-v3', name:'Ideogram v3', provider:'Ideogram AI', modality:'image', featured:false, desc:'Best-in-class typography and poster layouts.' },
+    { id:'recraft-ai/recraft-v3', name:'Recraft V3', provider:'Recraft AI', modality:'image', featured:false, desc:'Vector, icon and brand-style illustration.' },
+  ];
+
+  componentDidMount() {
+    this.applyTheme();
+    try {
+      const k = localStorage.getItem('atlas_key');
+      const b = localStorage.getItem('atlas_base');
+      this.setState(s => ({ apiKey: k||'', apiKeyDraft: k||'', baseUrl: b||s.baseUrl, baseUrlDraft: b||s.baseUrl }));
+    } catch(e){}
+  }
+  componentDidUpdate() { this.applyTheme(); }
+  applyTheme() {
+    const a = this.props.accent || '#d1774e';
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(a);
+    if(!m) return;
+    const r=parseInt(m[1],16), g=parseInt(m[2],16), b=parseInt(m[3],16);
+    const root = document.documentElement.style;
+    if(root.getPropertyValue('--accent') === a) return;
+    root.setProperty('--accent', a);
+    root.setProperty('--accent-dim', `rgba(${r},${g},${b},0.12)`);
+    root.setProperty('--accent-soft', `rgba(${r},${g},${b},0.34)`);
+    root.setProperty('--accent-line', `rgba(${r},${g},${b},0.5)`);
+  }
+
+  model() { return this.MODELS.find(m => m.id === this.state.selected) || this.MODELS[0]; }
+  monogram(p) { return p.replace(/[^A-Za-z ]/g,'').split(' ').filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase(); }
+  randId() { let s=''; while(s.length<26) s += Math.random().toString(36).slice(2); return s.slice(0,26); }
+  blocks(pct) { const total=16, f=Math.max(0,Math.min(total,Math.round(pct/100*total))); return '█'.repeat(f)+'░'.repeat(total-f); }
+
+  schemaFor(model) {
+    if (model.modality === 'video') return [
+      { key:'prompt', type:'text', label:'prompt', placeholder:'A neon koi drifting through a rain-soaked Tokyo alley, slow dolly-in, volumetric light...', default:'' },
+      { key:'image_url', type:'image', label:'image_url', hint:'optional · image-to-video first frame', default:null },
+      { key:'duration', type:'slider', label:'duration', min:4, max:15, step:1, unit:'s', default:5 },
+      { key:'resolution', type:'enum', label:'resolution', options:['480p','720p','1080p'], default:'1080p' },
+      { key:'aspect_ratio', type:'enum', label:'aspect_ratio', options:['16:9','9:16','1:1','auto'], default:'16:9' },
+      { key:'seed', type:'slider', label:'seed', min:0, max:99999, step:1, default:0 },
+      { key:'enable_prompt_expansion', type:'toggle', label:'enable_prompt_expansion', hint:'auto-optimize prompt', default:false },
+    ];
+    return [
+      { key:'prompt', type:'text', label:'prompt', placeholder:'Isometric miniature city inside a glass sphere, soft studio light, ultra-detailed...', default:'' },
+      { key:'image_url', type:'image', label:'image_url', hint:'optional · image-to-image', default:null },
+      { key:'aspect_ratio', type:'enum', label:'aspect_ratio', options:['1:1','16:9','9:16','4:3','3:4'], default:'1:1' },
+      { key:'resolution', type:'enum', label:'resolution', options:['1K','2K'], default:'1K' },
+      { key:'num_images', type:'slider', label:'num_images', min:1, max:4, step:1, default:1 },
+      { key:'seed', type:'slider', label:'seed', min:0, max:99999, step:1, default:0 },
+      { key:'output_format', type:'enum', label:'output_format', options:['png','jpeg','webp'], default:'png' },
+      { key:'enable_prompt_expansion', type:'toggle', label:'enable_prompt_expansion', hint:'auto-optimize prompt', default:false },
+    ];
+  }
+
+  valFor(modelId, f) { const v=(this.state.paramValues[modelId]||{})[f.key]; return v===undefined ? f.default : v; }
+  setParam(modelId, key, value) { this.setState(s => ({ paramValues: { ...s.paramValues, [modelId]: { ...(s.paramValues[modelId]||{}), [key]: value } } })); }
+  pickFile(modelId, key) {
+    const inp = document.createElement('input'); inp.type='file'; inp.accept='image/*';
+    inp.onchange = () => { const file=inp.files[0]; if(!file) return; const rd=new FileReader(); rd.onload=()=>this.setParam(modelId,key,rd.result); rd.readAsDataURL(file); };
+    inp.click();
+  }
+  handleDrop(e, modelId, key) {
+    e.preventDefault(); const file=e.dataTransfer && e.dataTransfer.files[0];
+    if(!file || !file.type.startsWith('image/')) return;
+    const rd=new FileReader(); rd.onload=()=>this.setParam(modelId,key,rd.result); rd.readAsDataURL(file);
+  }
+
+  buildBody(model) {
+    const body = { model: model.id };
+    this.schemaFor(model).forEach(f => {
+      const v = this.valFor(model.id, f);
+      if (f.type==='image') { if(v) body[f.key]='data:image/png;base64,<'+Math.round(v.length/1024)+'kb>'; return; }
+      if (f.type==='text') { body[f.key]=v||''; return; }
+      body[f.key]=v;
+    });
+    return body;
+  }
+
+  generate() {
+    const model = this.model();
+    const input = {};
+    this.schemaFor(model).forEach(f => { input[f.key] = this.valFor(model.id, f); });
+    const prompt = (input.prompt||'').trim() || 'untitled generation';
+    const n = this.state.counter + 1;
+    const id = this.randId();
+    const isVideo = model.modality === 'video';
+    const args = isVideo
+      ? [`resolution=${input.resolution}`, `aspect_ratio=${input.aspect_ratio}`, `duration=${input.duration}s`, input.seed?`seed=${input.seed}`:null, input.enable_prompt_expansion?'prompt_expansion=on':null]
+      : [`aspect_ratio=${input.aspect_ratio}`, `resolution=${input.resolution}`, `num_images=${input.num_images}`, `output_format=${input.output_format}`, input.seed?`seed=${input.seed}`:null];
+    const job = {
+      key:'job'+n, jobId:id, modelName:model.name, modelId:model.id, modality:model.modality,
+      prompt, args: args.filter(Boolean),
+      outLabel: isVideo ? ('video · '+input.resolution+' · '+input.aspect_ratio) : ('image · '+input.resolution+' · '+input.aspect_ratio),
+      filename: id.slice(0,10) + (isVideo ? '.mp4' : '.'+(input.output_format||'png')),
+      timecode: '0:'+String(input.duration||5).padStart(2,'0'),
+      status:'queued', progress:0, ts:Date.now(),
+    };
+    this.setState(s => ({ jobs: [job, ...s.jobs], counter:n, screen:'jobs' }));
+    if (this.props.simulate === false) return;
+    this.runJob(job.key);
+  }
+  runJob(key) {
+    const upd = (patch) => this.setState(s => ({ jobs: s.jobs.map(j => j.key===key ? {...j,...patch} : j) }));
+    setTimeout(() => {
+      upd({ status:'running' });
+      const iv = setInterval(() => {
+        this.setState(s => {
+          const jobs = s.jobs.map(j => {
+            if (j.key!==key || j.status!=='running') return j;
+            const p = Math.min(100, j.progress + (6 + Math.random()*11));
+            return {...j, progress:p, status: p>=100 ? 'completed' : 'running'};
+          });
+          const cur = jobs.find(j => j.key===key);
+          if (!cur || cur.status!=='running') clearInterval(iv);
+          return { jobs };
+        });
+      }, 420);
+    }, 650 + Math.random()*500);
+  }
+  cancelJob(key) { this.setState(s => ({ jobs: s.jobs.filter(j => j.key!==key) })); }
+  removeJob(key) { this.setState(s => ({ jobs: s.jobs.filter(j => j.key!==key) })); }
+  rerun(job) {
+    const n = this.state.counter+1;
+    const nj = {...job, key:'job'+n, jobId:this.randId(), status:'queued', progress:0, ts:Date.now()};
+    this.setState(s => ({ jobs:[nj, ...s.jobs], counter:n }));
+    if (this.props.simulate !== false) this.runJob(nj.key);
+  }
+  clearDone() { this.setState(s => ({ jobs: s.jobs.filter(j => j.status!=='completed') })); }
+
+  saveSettings() {
+    const k=this.state.apiKeyDraft.trim(), b=this.state.baseUrlDraft.trim();
+    try { if(k) localStorage.setItem('atlas_key',k); else localStorage.removeItem('atlas_key'); localStorage.setItem('atlas_base',b); } catch(e){}
+    this.setState({ apiKey:k, baseUrl:b, savedFlash:true });
+    clearTimeout(this._flash); this._flash=setTimeout(()=>this.setState({savedFlash:false}),1800);
+  }
+  clearKey() { try{localStorage.removeItem('atlas_key');}catch(e){} this.setState({apiKey:'',apiKeyDraft:''}); }
+
+  timeAgo(ts) { const s=Math.floor((Date.now()-ts)/1000); if(s<60) return s+'s ago'; if(s<3600) return Math.floor(s/60)+'m ago'; return Math.floor(s/3600)+'h ago'; }
+
+  renderVals() {
+    const screen = this.state.screen ?? (this.props.startScreen || 'models');
+    const hasKey = !!this.state.apiKey;
+    const running = this.state.jobs.filter(j => j.status==='running'||j.status==='queued').length;
+    const host = this.state.baseUrl.replace(/^https?:\/\//,'');
+
+    const navDefs = [ {key:'models',label:'models'}, {key:'console',label:'console'}, {key:'jobs',label:'jobs'}, {key:'settings',label:'settings'} ];
+    const navItems = navDefs.map(n => {
+      const active = screen===n.key;
+      return {
+        label:n.label, onClick:()=>this.setState({screen:n.key}),
+        style:{ display:'flex', alignItems:'center', gap:'10px', width:'100%', textAlign:'left', background: active?'#141418':'transparent', border:'0', color: active?'#e8e6e1':'#8b8880', padding:'10px 15px', cursor:'pointer' },
+        barStyle:{ width:'2px', height:'13px', flex:'0 0 2px', background: active?'var(--accent)':'transparent' },
+        hasCount: n.key==='jobs' && running>0,
+        count: '('+running+')',
+        countStyle:{ marginLeft:'auto', fontFamily:"'IBM Plex Mono',monospace", fontSize:'11px', color:'var(--accent)' },
+      };
+    });
+
+    const mkModel = (m, i) => {
+      const selected = m.id === this.state.selected;
+      return {
+        id:m.id, name:m.name, provider:m.provider, desc:m.desc, featured:m.featured, selected,
+        mono:this.monogram(m.provider), idx:String(i+1).padStart(2,'0'),
+        modalityLabel:m.modality, tagParts:(m.tags||[]).map((t,ix)=> (ix? ' · ':'')+t ),
+        dotStyle:{ width:'6px', height:'6px', flex:'0 0 6px', background: m.modality==='video'?'#6f8fb0':'var(--accent)' },
+        onSelect:()=>this.setState({selected:m.id, screen:'console'}),
+        selMark:{ fontFamily:"'IBM Plex Mono',monospace", fontSize:'14px', color: selected?'var(--accent)':'#3a3a42', width:'14px', textAlign:'right' },
+        selArrow: selected ? '●' : '›',
+      };
+    };
+    const featured = this.MODELS.filter(m=>m.featured).map((m,i)=>mkModel(m,i));
+    const videoModels = this.MODELS.filter(m=>m.modality==='video').map((m,i)=>mkModel(m,i));
+    const imageModels = this.MODELS.filter(m=>m.modality==='image').map((m,i)=>mkModel(m,i));
+
+    const model = this.model();
+    const schema = this.schemaFor(model);
+    const fields = schema.map(f => {
+      const value = this.valFor(model.id, f);
+      const base = { key:f.key, label:f.label, hint:f.hint||'', hasHint:!!f.hint,
+        isText:f.type==='text', isSlider:f.type==='slider', isEnum:f.type==='enum', isToggle:f.type==='toggle', isImage:f.type==='image' };
+      if (f.type==='text') { base.value=value; base.placeholder=f.placeholder; base.onInput=e=>this.setParam(model.id,f.key,e.target.value); }
+      if (f.type==='slider') {
+        base.value=value; base.min=f.min; base.max=f.max; base.step=f.step;
+        base.display=value+(f.unit||''); base.minLabel=f.min+(f.unit||''); base.maxLabel=f.max+(f.unit||'');
+        base.fillStyle={ position:'absolute', left:0, height:'2px', background:'var(--accent)', width:(((value-f.min)/(f.max-f.min))*100)+'%', pointerEvents:'none' };
+        base.onInput=e=>this.setParam(model.id,f.key,parseFloat(e.target.value));
+      }
+      if (f.type==='enum') {
+        base.segs=f.options.map(opt=>({ label:opt, onClick:()=>this.setParam(model.id,f.key,opt),
+          style:{ fontFamily:"'IBM Plex Mono',monospace", fontSize:'12px', padding:'6px 12px', cursor:'pointer',
+            background: opt===value?'var(--accent-dim)':'#0a0a0c', border:'1px solid '+(opt===value?'var(--accent-line)':'#26262c'), color: opt===value?'var(--accent)':'#8b8880' } }));
+      }
+      if (f.type==='toggle') {
+        const on=!!value; base.on=on; base.valLabel= on?'true':'false';
+        base.boxStyle={ width:'18px', height:'18px', flex:'0 0 18px', border:'1px solid '+(on?'var(--accent)':'#2a2a31'), background: on?'var(--accent)':'transparent', display:'flex', alignItems:'center', justifyContent:'center' };
+        base.valStyle={ fontFamily:"'IBM Plex Mono',monospace", fontSize:'12px', color: on?'var(--accent)':'#8b8880' };
+        base.onToggle=()=>this.setParam(model.id,f.key,!on);
+      }
+      if (f.type==='image') {
+        base.hasImage=!!value; base.noImage=!value;
+        base.onPick=()=>this.pickFile(model.id,f.key); base.onDrop=e=>this.handleDrop(e,model.id,f.key); base.onDragOver=e=>e.preventDefault(); base.onClear=()=>this.setParam(model.id,f.key,null);
+        base.thumbStyle={ width:'44px', height:'44px', flex:'0 0 44px', backgroundImage:'url('+value+')', backgroundSize:'cover', backgroundPosition:'center', border:'1px solid #2a2a31' };
+      }
+      return base;
+    });
+
+    const reqPath = model.modality==='video' ? '/model/generateVideo' : '/model/generateImage';
+    const requestJson = JSON.stringify(this.buildBody(model), null, 2);
+
+    const jobs = this.state.jobs.map(j => {
+      const pending = j.status==='queued' || j.status==='running';
+      const stMap = {
+        queued:    { label:'queued',     color:'#c9a15a', bg:'rgba(201,161,90,0.10)',  bd:'rgba(201,161,90,0.4)' },
+        running:   { label:'processing', color:'#6f8fb0', bg:'rgba(111,143,176,0.10)', bd:'rgba(111,143,176,0.4)' },
+        completed: { label:'succeeded',  color:'#7f9e6b', bg:'rgba(127,158,107,0.10)', bd:'rgba(127,158,107,0.4)' },
+      };
+      const st = stMap[j.status] || stMap.queued;
+      const isVideo = j.modality==='video';
+      const slateBg = isVideo
+        ? 'background-color:#0f1114;background-image:radial-gradient(rgba(255,255,255,0.035) 1px,transparent 1px);background-size:9px 9px'
+        : 'background-color:#131015;background-image:radial-gradient(rgba(255,255,255,0.035) 1px,transparent 1px);background-size:9px 9px';
+      return {
+        key:j.key, jobId:j.jobId, modelName:j.modelName, modelId:j.modelId, prompt:j.prompt, args:j.args, time:this.timeAgo(j.ts),
+        isCompleted:j.status==='completed', isPending:pending, isRunning:j.status==='running', isQueued:j.status==='queued', isVideo,
+        outLabel:j.outLabel, filename:j.filename, timecode:j.timecode,
+        stageWord: j.status==='queued' ? 'in queue' : 'rendering',
+        bar: this.blocks(j.progress), barColor: 'color:'+st.color, progressLabel: j.status==='queued' ? 'queued' : Math.round(j.progress)+'%',
+        statusLabel:'['+st.label+']',
+        statusStyle:{ fontFamily:"'IBM Plex Mono',monospace", fontSize:'11px', color:st.color, background:st.bg, border:'1px solid '+st.bd, padding:'2px 8px' },
+        slateStyle:{ width:'176px', flex:'0 0 176px', borderRight:'1px solid #1c1c21', position:'relative', minHeight:'160px', display:'flex', alignItems:'center', justifyContent:'center', overflow:'hidden',
+          backgroundColor: isVideo?'#0f1114':'#131015', backgroundImage:'radial-gradient(rgba(255,255,255,0.035) 1px,transparent 1px)', backgroundSize:'9px 9px' },
+        onCancel:()=>this.cancelJob(j.key), onRemove:()=>this.removeJob(j.key), onRerun:()=>this.rerun(j),
+      };
+    });
+
+    const keyDotStyle = { width:'7px', height:'7px', flex:'0 0 7px', background: hasKey?'#7f9e6b':'#c9a15a', display:'inline-block' };
+    const keyLabelStyle = { color: hasKey?'#7f9e6b':'#c9a15a' };
+    const maskedKey = hasKey ? (this.state.apiKey.slice(0,3)+'••••••'+this.state.apiKey.slice(-4)) : 'sk-•••• not set';
+    const crumbMap = { models:'models', console:'console', jobs:'jobs', settings:'settings' };
+
+    return {
+      navItems,
+      isModels:screen==='models', isConsole:screen==='console', isJobs:screen==='jobs', isSettings:screen==='settings',
+      crumb: crumbMap[screen]||'models', hostLabel: host, connWord: hasKey?'authenticated':'no key',
+      keyDotStyle, keyLabelStyle, keyStatusLabel: hasKey?'key set':'no api key', keyStatusSub: maskedKey,
+      featured, videoModels, imageModels, videoCount:videoModels.length, imageCount:imageModels.length,
+      curName:model.name, curMono:this.monogram(model.provider), curModalityLabel:model.modality,
+      curDotStyle:{ width:'6px', height:'6px', flex:'0 0 6px', background: model.modality==='video'?'#6f8fb0':'var(--accent)' },
+      curEndpoint:'POST '+this.state.baseUrl+reqPath,
+      goModels:()=>this.setState({screen:'models'}), goConsole:()=>this.setState({screen:'console'}),
+      fields, requestJson, reqEndpoint:'POST /api/v1'+reqPath,
+      generate:()=>this.generate(),
+      jobs, hasJobs:jobs.length>0, noJobs:jobs.length===0,
+      jobsSummary: jobs.length===0 ? 'no active predictions' : (running+' active · '+jobs.length+' total'),
+      clearDone:()=>this.clearDone(),
+      apiKeyDraft:this.state.apiKeyDraft, baseUrlDraft:this.state.baseUrlDraft,
+      keyInputType:this.state.showKey?'text':'password', showKeyLabel:this.state.showKey?'hide':'show',
+      onKeyInput:e=>this.setState({apiKeyDraft:e.target.value}), onBaseInput:e=>this.setState({baseUrlDraft:e.target.value}),
+      toggleShowKey:()=>this.setState(s=>({showKey:!s.showKey})), saveSettings:()=>this.saveSettings(), clearKey:()=>this.clearKey(),
+      hasKeyStored:hasKey, savedFlash:this.state.savedFlash,
+      connSub: hasKey ? ('authenticated · '+host) : 'requests will fail until a key is set',
+      envPreview: 'ATLASCLOUD_API_KEY='+(hasKey ? (this.state.apiKey.slice(0,3)+'••••••••••••'+this.state.apiKey.slice(-4)) : 'sk-xxxxxxxxxxxx')+'\nATLASCLOUD_BASE_URL='+this.state.baseUrl,
+    };
+  }
+}
+</script>
+</body>
+</html>
