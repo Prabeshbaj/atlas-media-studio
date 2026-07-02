@@ -117,7 +117,7 @@ export function ModelsScreen({ selected, selectModel }: Props) {
       <div style={{ padding: "24px 30px 20px", borderBottom: "1px solid #1a1a1f" }}>
         <div style={{ fontSize: 21, fontWeight: 600, letterSpacing: "-0.02em" }}>Model catalog</div>
         <div style={{ color: "#8b8880", fontSize: 13, marginTop: 5 }}>
-          Three featured endpoints, plus 300+ image &amp; video models unified behind one Atlas Cloud key.
+          Seedance 2.0, GPT Image 2 &amp; Nano Banana — image &amp; video generation through one Atlas Cloud key.
         </div>
       </div>
 

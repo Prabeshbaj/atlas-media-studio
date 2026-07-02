@@ -2,13 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MODELS,
   blocks,
+  buildRequestBody,
   randId,
   schemaFor,
 } from "./models";
+import {
+  getAssetStatus,
+  pollPrediction,
+  registerAsset,
+  submitPrediction,
+  uploadMedia,
+} from "./api";
 import type {
   Field,
   Job,
-  JobStatus,
   Model,
   ParamValue,
   ParamValues,
@@ -16,7 +23,9 @@ import type {
 } from "./types";
 
 const DEFAULT_BASE_URL = "https://api.atlascloud.ai/api/v1";
-const SIMULATE = true; // Prototype's `simulate` prop — jobs run on a timer.
+const NO_KEY_ERROR = "No API key set — add one in Settings.";
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface MediaStudio {
   screen: Screen;
@@ -68,7 +77,10 @@ export function useMediaStudio(): MediaStudio {
   const [savedFlash, setSavedFlash] = useState(false);
 
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const timers = useRef<Set<ReturnType<typeof setInterval>>>(new Set());
+  // Live poll timers keyed by job, so they can be cancelled/cleaned up.
+  const pollTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  // Jobs the user cancelled/removed mid-flight — polling loops bail when a key is here.
+  const cancelledJobs = useRef<Set<string>>(new Set());
   const counterRef = useRef(0);
 
   // Hydrate credentials from localStorage.
@@ -89,11 +101,11 @@ export function useMediaStudio(): MediaStudio {
     }
   }, []);
 
-  // Clean up any live simulation timers on unmount.
+  // Clean up any live poll timers on unmount.
   useEffect(() => {
-    const live = timers.current;
+    const live = pollTimers.current;
     return () => {
-      live.forEach((t) => clearInterval(t));
+      live.forEach((t) => clearTimeout(t));
       if (flashTimer.current) clearTimeout(flashTimer.current);
     };
   }, []);
@@ -160,65 +172,132 @@ export function useMediaStudio(): MediaStudio {
     [paramValues],
   );
 
-  const buildBody = useCallback(
-    (m: Model): Record<string, unknown> => {
-      const body: Record<string, unknown> = { model: m.id };
+  // Snapshot the current parameter values for a model (defaults included).
+  const collectParams = useCallback(
+    (m: Model): Record<string, ParamValue> => {
+      const p: Record<string, ParamValue> = {};
       schemaFor(m).forEach((f) => {
-        const v = valForModel(m.id, f);
-        if (f.type === "image") {
-          if (v) {
-            body[f.key] =
-              "data:image/png;base64,<" +
-              Math.round(String(v).length / 1024) +
-              "kb>";
-          }
-          return;
-        }
-        if (f.type === "text") {
-          body[f.key] = v || "";
-          return;
-        }
-        body[f.key] = v;
+        p[f.key] = valForModel(m.id, f);
       });
-      return body;
+      return p;
     },
     [valForModel],
   );
 
-  const runJob = useCallback((key: string) => {
-    const start = setTimeout(
-      () => {
-        setJobs((s) => s.map((j) => (j.key === key ? { ...j, status: "running" } : j)));
-        const iv = setInterval(() => {
-          setJobs((s) => {
-            const next = s.map((j) => {
-              if (j.key !== key || j.status !== "running") return j;
-              const p = Math.min(100, j.progress + (6 + Math.random() * 11));
-              const status: JobStatus = p >= 100 ? "completed" : "running";
-              return { ...j, progress: p, status };
-            });
-            const cur = next.find((j) => j.key === key);
-            if (!cur || cur.status !== "running") {
-              clearInterval(iv);
-              timers.current.delete(iv);
-            }
-            return next;
-          });
-        }, 420);
-        timers.current.add(iv);
-      },
-      650 + Math.random() * 500,
-    );
-    void start;
+  // The exact request body that would be POSTed — used for the request.json preview.
+  const buildBody = useCallback((m: Model): Record<string, unknown> => {
+    const placeholder =
+      m.modality === "video"
+        ? "asset://<pending-upload>"
+        : "https://storage.atlascloud.ai/<uploaded>";
+    return buildRequestBody(m, collectParams(m), placeholder);
+  }, [collectParams]);
+
+  // Patch a single job in place by key.
+  const patchJob = useCallback((jobKey: string, patch: Partial<Job>) => {
+    setJobs((s) => s.map((j) => (j.key === jobKey ? { ...j, ...patch } : j)));
   }, []);
 
+  // Drive a real prediction: (optional) upload reference → submit → poll until done.
+  const runRealJob = useCallback(
+    (jobKey: string, m: Model, params: Record<string, ParamValue>, key: string) => {
+      const isVideo = m.modality === "video";
+      const interval = isVideo ? 5000 : 2500; // video renders take longer
+      const maxPolls = isVideo ? 80 : 60; // ~6–7 min video / ~2.5 min image ceiling
+
+      const scheduleTick = (id: string, polls: number) => {
+        const t = setTimeout(async () => {
+          if (cancelledJobs.current.has(jobKey)) return;
+          try {
+            const r = await pollPrediction(id, key);
+            if (cancelledJobs.current.has(jobKey)) return;
+            const status = String(r.status || "").toLowerCase();
+            if (["completed", "succeeded", "success"].includes(status)) {
+              patchJob(jobKey, {
+                status: "completed",
+                progress: 100,
+                outputs: r.outputs || [],
+              });
+              pollTimers.current.delete(jobKey);
+              return;
+            }
+            if (["failed", "error", "canceled", "cancelled"].includes(status)) {
+              patchJob(jobKey, { status: "failed", error: r.error || "generation failed" });
+              pollTimers.current.delete(jobKey);
+              return;
+            }
+            const next = polls + 1;
+            if (next >= maxPolls) {
+              patchJob(jobKey, { status: "failed", error: "timed out waiting for result" });
+              pollTimers.current.delete(jobKey);
+              return;
+            }
+            // No real progress signal from the API — creep the bar toward 92%.
+            patchJob(jobKey, { progress: Math.min(92, 30 + next * (isVideo ? 3 : 5)) });
+            scheduleTick(id, next);
+          } catch (e) {
+            patchJob(jobKey, { status: "failed", error: (e as Error).message });
+            pollTimers.current.delete(jobKey);
+          }
+        }, interval);
+        pollTimers.current.set(jobKey, t);
+      };
+
+      void (async () => {
+        try {
+          patchJob(jobKey, { status: "running", progress: 8 });
+          let reference: string | null = null;
+
+          // Reference image handling differs by modality:
+          //   • video → Asset Library: upload → register → poll until Active → asset://<id>
+          //   • image → simply upload and use the returned public URL as image_url
+          if (params.image_url) {
+            const downloadUrl = await uploadMedia(String(params.image_url), key);
+            if (cancelledJobs.current.has(jobKey)) return;
+            patchJob(jobKey, { progress: 14 });
+
+            if (isVideo) {
+              const assetId = await registerAsset(downloadUrl, "Image", key);
+              if (cancelledJobs.current.has(jobKey)) return;
+              patchJob(jobKey, { progress: 18 });
+
+              let active = false;
+              for (let i = 0; i < 40; i++) {
+                if (cancelledJobs.current.has(jobKey)) return;
+                const status = (await getAssetStatus(assetId, key)).toLowerCase();
+                if (status === "active") {
+                  active = true;
+                  break;
+                }
+                if (status === "failed" || status === "error") {
+                  throw new Error("reference asset processing failed");
+                }
+                await sleep(1500);
+              }
+              if (!active) throw new Error("reference asset did not become active in time");
+              reference = `asset://${assetId}`;
+            } else {
+              reference = downloadUrl;
+            }
+            patchJob(jobKey, { progress: 26 });
+          }
+
+          const body = buildRequestBody(m, params, reference);
+          const path = isVideo ? "/model/generateVideo" : "/model/generateImage";
+          const id = await submitPrediction(path, body, key);
+          if (cancelledJobs.current.has(jobKey)) return;
+          patchJob(jobKey, { jobId: id, progress: 32 });
+          scheduleTick(id, 0);
+        } catch (e) {
+          patchJob(jobKey, { status: "failed", error: (e as Error).message });
+        }
+      })();
+    },
+    [patchJob],
+  );
+
   const makeJob = useCallback(
-    (m: Model, n: number): Job => {
-      const schema = schemaFor(m);
-      const input: Record<string, ParamValue> = {};
-      schema.forEach((f) => {
-        input[f.key] = valForModel(m.id, f);
-      });
+    (m: Model, n: number, input: Record<string, ParamValue>): Job => {
       const prompt = (String(input.prompt || "")).trim() || "untitled generation";
       const id = randId();
       const isVideo = m.modality === "video";
@@ -256,27 +335,38 @@ export function useMediaStudio(): MediaStudio {
         status: "queued",
         progress: 0,
         ts: Date.now(),
+        input,
       };
     },
-    [valForModel],
+    [],
   );
 
   const generate = useCallback(() => {
+    const params = collectParams(model);
     const n = counterRef.current + 1;
     counterRef.current = n;
-    const job = makeJob(model, n);
+    const job = makeJob(model, n, params);
     setJobs((s) => [job, ...s]);
     setScreen("jobs");
-    if (SIMULATE) runJob(job.key);
-  }, [makeJob, model, runJob]);
+    if (!apiKey) {
+      patchJob(job.key, { status: "failed", error: NO_KEY_ERROR });
+      return;
+    }
+    runRealJob(job.key, model, params, apiKey);
+  }, [collectParams, makeJob, model, apiKey, patchJob, runRealJob]);
 
-  const cancelJob = useCallback((key: string) => {
+  const stopJob = useCallback((key: string) => {
+    cancelledJobs.current.add(key);
+    const t = pollTimers.current.get(key);
+    if (t) {
+      clearTimeout(t);
+      pollTimers.current.delete(key);
+    }
     setJobs((s) => s.filter((j) => j.key !== key));
   }, []);
 
-  const removeJob = useCallback((key: string) => {
-    setJobs((s) => s.filter((j) => j.key !== key));
-  }, []);
+  const cancelJob = stopJob;
+  const removeJob = stopJob;
 
   const rerun = useCallback(
     (job: Job) => {
@@ -288,16 +378,23 @@ export function useMediaStudio(): MediaStudio {
         jobId: randId(),
         status: "queued",
         progress: 0,
+        outputs: undefined,
+        error: undefined,
         ts: Date.now(),
       };
       setJobs((s) => [nj, ...s]);
-      if (SIMULATE) runJob(nj.key);
+      const m = MODELS.find((x) => x.id === job.modelId) || model;
+      if (!apiKey) {
+        patchJob(nj.key, { status: "failed", error: NO_KEY_ERROR });
+        return;
+      }
+      runRealJob(nj.key, m, job.input, apiKey);
     },
-    [runJob],
+    [apiKey, model, patchJob, runRealJob],
   );
 
   const clearDone = useCallback(() => {
-    setJobs((s) => s.filter((j) => j.status !== "completed"));
+    setJobs((s) => s.filter((j) => j.status !== "completed" && j.status !== "failed"));
   }, []);
 
   const saveSettings = useCallback(() => {

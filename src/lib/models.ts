@@ -1,6 +1,8 @@
-import type { Field, Model } from "./types";
+import type { Field, Model, ParamValue } from "./types";
 
-// The featured set and catalog, grounded in the real Atlas Cloud model slugs.
+// The three models in scope, with their real Atlas Cloud endpoint slugs.
+// Each model exposes a text→ variant and an image→ (image-to-video / edit) variant;
+// the right one is chosen at submit time based on whether a reference image is attached.
 export const MODELS: Model[] = [
   {
     id: "bytedance/seedance-2.0",
@@ -8,8 +10,38 @@ export const MODELS: Model[] = [
     provider: "ByteDance",
     modality: "video",
     featured: true,
-    desc: "Multimodal video from text, image, video & audio. 4–15s clips with native audio and strong character consistency.",
+    desc: "Multimodal video from a text prompt or an image first frame. 4–15s clips with native audio and strong character consistency.",
     tags: ["text→video", "image→video", "1080p", "native audio"],
+    slugs: {
+      text: "bytedance/seedance-2.0/text-to-video",
+      image: "bytedance/seedance-2.0/image-to-video",
+    },
+  },
+  {
+    id: "bytedance/seedance-2.0-mini",
+    name: "Seedance 2.0 Mini",
+    provider: "ByteDance",
+    modality: "video",
+    featured: false,
+    desc: "Lightweight, economical video generation from a text prompt or image first frame. Faster and cheaper than Seedance 2.0.",
+    tags: ["text→video", "image→video", "economical", "fast"],
+    slugs: {
+      text: "bytedance/seedance-2.0-mini/text-to-video",
+      image: "bytedance/seedance-2.0-mini/image-to-video",
+    },
+  },
+  {
+    id: "bytedance/seedance-2.0-fast",
+    name: "Seedance 2.0 Fast",
+    provider: "ByteDance",
+    modality: "video",
+    featured: false,
+    desc: "Fast video from a text prompt or image first frame with native audio — ~3x faster and ~91% cheaper than Seedance 2.0.",
+    tags: ["text→video", "image→video", "fast", "low-cost"],
+    slugs: {
+      text: "bytedance/seedance-2.0-fast/text-to-video",
+      image: "bytedance/seedance-2.0-fast/image-to-video",
+    },
   },
   {
     id: "openai/gpt-image-2",
@@ -17,59 +49,72 @@ export const MODELS: Model[] = [
     provider: "OpenAI",
     modality: "image",
     featured: true,
-    desc: "High-fidelity generation with reliable in-image text and precise prompt adherence. Up to 2K.",
+    desc: "High-fidelity generation with reliable in-image text and precise prompt adherence. Attach an image to edit it.",
     tags: ["text→image", "editing", "2K"],
+    slugs: {
+      text: "openai/gpt-image-2/text-to-image",
+      image: "openai/gpt-image-2/edit",
+    },
   },
   {
-    id: "google/nano-banana-pro",
-    name: "Nano Banana Pro",
+    id: "google/nano-banana-2",
+    name: "Nano Banana",
     provider: "Google",
     modality: "image",
     featured: true,
     desc: "Fast, low-cost image generation and editing. Great default for rapid iteration and img2img.",
     tags: ["text→image", "editing", "fast"],
-  },
-  {
-    id: "kwaivgi/kling-v3.0",
-    name: "Kling 3.0",
-    provider: "Kwaivgi",
-    modality: "video",
-    featured: false,
-    desc: "Cinematic image-to-video with fluid motion and long-duration support.",
-  },
-  {
-    id: "google/veo-3.1",
-    name: "Veo 3.1",
-    provider: "Google",
-    modality: "video",
-    featured: false,
-    desc: "Text/image-to-video with synchronized audio and chained scene extensions.",
-  },
-  {
-    id: "black-forest-labs/flux-1.1-pro",
-    name: "FLUX 1.1 Pro",
-    provider: "Black Forest Labs",
-    modality: "image",
-    featured: false,
-    desc: "Photoreal detail with excellent composition and prompt control.",
-  },
-  {
-    id: "ideogram-ai/ideogram-v3",
-    name: "Ideogram v3",
-    provider: "Ideogram AI",
-    modality: "image",
-    featured: false,
-    desc: "Best-in-class typography and poster layouts.",
-  },
-  {
-    id: "recraft-ai/recraft-v3",
-    name: "Recraft V3",
-    provider: "Recraft AI",
-    modality: "image",
-    featured: false,
-    desc: "Vector, icon and brand-style illustration.",
+    slugs: {
+      text: "google/nano-banana-2-lite/text-to-image",
+      image: "google/nano-banana-2-lite/edit",
+    },
   },
 ];
+
+// Choose the concrete endpoint slug for a submission: the image variant when a
+// reference/input image is attached, otherwise the text variant.
+export function resolveSlug(model: Model, hasImage: boolean): string {
+  return hasImage ? model.slugs.image : model.slugs.text;
+}
+
+// Build the JSON request body for a submission (or its preview). The two modalities
+// use different contracts:
+//   • video (Seedance) — params nested under `input`; reference image is the Asset
+//     Library id passed as `image: "asset://<id>"`.
+//   • image (GPT Image 2 / Nano Banana) — flat body per the older tutorial; reference
+//     image is the uploaded public URL passed directly as `image_url`.
+// `reference` is the resolved value for the attached image (asset://<id> for video,
+// a plain URL for image); pass a placeholder for the preview.
+export function buildRequestBody(
+  model: Model,
+  params: Record<string, ParamValue>,
+  reference: string | null,
+): Record<string, unknown> {
+  const hasImage = !!params.image_url;
+  const slug = resolveSlug(model, hasImage);
+
+  if (model.modality === "video") {
+    const input: Record<string, unknown> = { prompt: String(params.prompt || "") };
+    if (hasImage && reference) input.image = reference;
+    if (Number(params.seed) > 0) input.seed = Number(params.seed);
+    input.duration = params.duration;
+    input.resolution = params.resolution;
+    input.aspect_ratio = params.aspect_ratio;
+    if (params.enable_prompt_expansion) input.enable_prompt_expansion = true;
+    return { model: slug, input };
+  }
+
+  // Image — flat body.
+  const body: Record<string, unknown> = { model: slug, prompt: String(params.prompt || "") };
+  if (hasImage && reference) body.image_url = reference;
+  if (Number(params.seed) > 0) body.seed = Number(params.seed);
+  body.aspect_ratio = params.aspect_ratio;
+  body.resolution = params.resolution;
+  body.num_images = params.num_images;
+  body.output_format = params.output_format;
+  if (params.enable_prompt_expansion) body.enable_prompt_expansion = true;
+  return body;
+}
 
 // Schema-driven parameter form, keyed on modality — mirrors real Atlas Cloud
 // parameter names (image_url, aspect_ratio, enable_prompt_expansion, …).
