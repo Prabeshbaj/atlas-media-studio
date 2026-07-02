@@ -1,25 +1,59 @@
-# CODING AGENTS: READ THIS FIRST
+# Atlas Cloud · AI Media Studio
 
-This is a **handoff bundle** from Claude Design (claude.ai/design).
+A local developer tool for generating images and video through the [Atlas Cloud](https://atlascloud.ai)
+multi-model inference API — a terminal-native instrument for driving `generateImage` /
+`generateVideo` predictions across 300+ image & video models behind one key.
 
-A user mocked up designs in HTML/CSS/JS using an AI design tool, then exported this bundle so a coding agent can implement the designs for real.
+This is a production React implementation of a design exported from
+[Claude Design](https://claude.ai/design). The original prototype and the design
+conversation are preserved under [`project/`](project/) and [`chats/`](chats/); see
+[`HANDOFF.md`](HANDOFF.md) for the export notes.
 
-## What you should do — IMPORTANT
+## Screens
 
-**Read the chat transcripts first.** There are 1 chat transcript(s) in `chats/`. The transcripts show the full back-and-forth between the user and the design assistant — they tell you **what the user actually wants** and **where they landed** after iterating. Don't skip them. The final HTML files are the output, but the chat is where the intent lives.
+- **Model catalog** — three featured endpoints (Seedance 2.0, GPT Image 2, Nano Banana Pro)
+  plus video/image model lists rendered like `models list` CLI output.
+- **Generation console** — a schema-driven parameter form (prompt textarea, monospace-block
+  sliders, enum segment buttons, boolean toggles, drag-drop reference-image uploader) with a
+  live `request.json` preview keyed to the selected model's real Atlas parameter names.
+- **Predictions dashboard** — jobs stream `queued → processing → succeeded` with block-character
+  progress bars and technical render slates (crop marks, play triangle for video output).
+- **Settings** — API key + base URL with `.env` preview, persisted to `localStorage`.
 
-**Read `project/AI Media Studio.dc.html` in full.** The user had this file open when they triggered the handoff, so it's almost certainly the primary design they want built. Read it top to bottom — don't skim. Then **follow its imports**: open every file it pulls in (shared components, CSS, scripts) so you understand how the pieces fit together before you start implementing.
+Generation is **simulated** on a timer (no key required to exercise the full UI); the request
+shapes and endpoints mirror the real async prediction flow (submit → prediction id → poll
+`GET /model/{id}` until `succeeded`).
 
-**If anything is ambiguous, ask the user to confirm before you start implementing.** It's much cheaper to clarify scope up front than to build the wrong thing.
+## Design system
 
-## About the design files
+- **Aesthetic:** terminal-native — squared geometry, hairline dividers, no rounded cards.
+- **Type:** IBM Plex Mono for controls/labels/data, IBM Plex Sans for prose.
+- **Palette:** near-black surfaces (`#0b0b0d`), burnt-orange accent (`#d1774e`), desaturated
+  status colors (amber queued / slate processing / sage succeeded).
 
-The design medium is **HTML/CSS/JS** — these are prototypes, not production code. Your job is to **recreate them pixel-perfectly** in whatever technology makes sense for the target codebase (React, Vue, native, whatever fits). Match the visual output; don't copy the prototype's internal structure unless it happens to fit.
+## Getting started
 
-**Don't render these files in a browser or take screenshots unless the user asks you to.** Everything you need — dimensions, colors, layout rules — is spelled out in the source. Read the HTML and CSS directly; a screenshot won't tell you anything they don't.
+```bash
+npm install
+npm run dev      # start the Vite dev server
+npm run build    # typecheck + production build to dist/
+npm run preview  # serve the production build
+```
 
-## Bundle contents
+## Project structure
 
-- `README.md` — this file
-- `chats/` — conversation transcripts (read these!)
-- `project/` — the `Multi-Model AI Generator Tool` project files (HTML prototypes, assets, components)
+```
+src/
+  App.tsx                    # shell: sidebar, status strip, screen switch
+  index.css                  # global reset, fonts, scrollbar/range styling, keyframes
+  lib/
+    types.ts                 # Model, Field, Job, Screen types
+    models.ts                # MODELS catalog, schemaFor(), formatting helpers
+    useMediaStudio.ts        # all app state + behavior (params, job simulation, settings)
+    ui.ts                    # shared font stacks + status color map
+  components/
+    Sidebar.tsx  ModelsScreen.tsx  ConsoleScreen.tsx  JobsScreen.tsx  SettingsScreen.tsx
+```
+
+The accent color is a CSS variable (`--accent`) defined in `index.css`, matching the
+prototype's themeable accent.

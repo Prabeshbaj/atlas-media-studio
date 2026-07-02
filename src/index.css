@@ -1,0 +1,101 @@
+/* Ported from the Atlas Cloud "AI Media Studio" DC prototype helmet <style>. */
+* {
+  box-sizing: border-box;
+}
+html {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+}
+:root {
+  --accent: #d1774e;
+  --accent-dim: rgba(209, 119, 78, 0.12);
+  --accent-soft: rgba(209, 119, 78, 0.34);
+  --accent-line: rgba(209, 119, 78, 0.5);
+}
+input,
+button,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+::selection {
+  background: var(--accent);
+  color: #0b0b0d;
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-thumb {
+  background: #26262c;
+  border: 3px solid #0b0b0d;
+  border-radius: 0;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 14px;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 0;
+  background: transparent;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  border-radius: 1px;
+  background: var(--accent);
+  cursor: pointer;
+  border: 2px solid #0b0b0d;
+  box-shadow: 0 0 0 1px #33333b;
+}
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  background: #26262c;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--accent);
+  cursor: pointer;
+  border: 2px solid #0b0b0d;
+  box-shadow: 0 0 0 1px #33333b;
+}
+textarea::placeholder,
+input::placeholder {
+  color: #565349;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+@keyframes scan {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(1300%);
+  }
+}
